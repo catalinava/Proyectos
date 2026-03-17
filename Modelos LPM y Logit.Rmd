@@ -1,0 +1,271 @@
+---
+title: "Modelos LPM y Logit"
+author: "Catalina Vergara"
+date: "2025-10-06"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Modelos LPM y Logit
+
+### I. LPM
+
+Como primer paso, cargue la base de datos.
+
+```         
+library(titanic) 
+data(titanic_train) 
+head(titanic_train)
+library(dplyr)
+  
+```
+
+1.  Calcula las probabilidades de que un **hombre** haya sobrevivido en el Titanic $(p_h)$ y de que una **mujer** haya sobrevivido $(p_m)$. Calcula la diferencia entre ambas proporciones.
+
+Probabilidad de supervivencia para hombres:
+
+```         
+p_h <- titanic_train %>%
+  filter(Sex == "male") %>%
+  summarise(prob_supervivencia = mean(Survived)) %>%
+  pull(prob_supervivencia)
+  print(p_h)
+  
+```
+
+Probabilidad de supervivencia para mujeres:
+
+```         
+ p_m <- titanic_train %>%
+  filter(Sex == "female") %>%
+  summarise(prob_supervivencia = mean(Survived)) %>%
+  pull(prob_supervivencia)
+  print(p_m)
+  
+```
+
+Diferencia entre probabilidades:
+
+```         
+p_diferencia <-p_m-p_h
+print(p_diferencia)
+```
+
+Interpretación:
+
+De acuerdo al ejercicio previo, la probabilidad de supervivencia de las mujeres es de 74,2%. La de los hombres es de 18,9%. Y la diferencia en la probabilidad de supervivencia entre mujeres y hombres es de 55,3%. En resumen, las mujeres tienen una probabilidad de supervivencia mayor que los hombres.
+
+------------------------------------------------------------------------
+
+2.  Usa un **LPM** para estimar la probabilidad de **sobrevivir** en función del **sexo**. Escribe la ecuación de regresión correspondiente y presenta un `summary()` de los resultados. Explica el significado estadístico de cada coeficiente y su conexión con los resultados de la pregunta anterior.
+
+$$ P(\text{Sobrevivir}) = \beta_0 + \beta_1 \cdot \text{Sex} $$
+
+```         
+lpm_1 <- lm(Survived ~ Sex, data= titanic_train)
+print(summary(lpm_1))
+```
+
+Respecto a la interpretación de los resultados del modelo, nos indica que el género es un predictor significativo de supervivencia de los pasajeros. Esto significa que la diferencia de probabilidades del ejercicio anterior tiene significancia estadística.
+
+Los resultados nos muestran que , la probabilidad de supervivencia para una mujer es del 74,2%, mientras que para un hombre es de 55,3% menos.
+
+Adicionalmente, el modelo indica que la variable género explica alrededor del 29,4% (de acuerdo al R cuadrado ajustado) de la variación en la probabilidad de supervivencia.
+
+------------------------------------------------------------------------
+
+3.  Usa un LPM para estimar la probabilidad de **sobrevivir** en función del **sexo**, controlando por la **edad** de los pasajeros. Escribe la ecuación de regresión correspondiente y presenta un `summary()` de los resultados. Explica el significado estadístico de cada coeficiente y provee una breve interpretación sustantiva.
+
+$$P(\text{Sobrevivir}) = \beta_0 + \beta_1\cdot\text{Sex}  + \beta_2 \cdot\text{Age} $$
+
+```         
+lpm_2 <- lm(Survived ~ Sex + Age, data = titanic_train)
+print(summary(lpm_2))
+```
+
+El modelo indica que ambas variables, tanto género como la edad de los pasajeros, explican el 29% (R cuadrado ajustado) de la variación en la probabilidad de supervivencia. Y es un modelo estadísticamente significativo.
+
+Se puede observar que, la probabilidad de supervivencia de un hombre sería 54% menor que la de una mujer.
+
+De forma similar, cuando controlamos por género, un incremento en la edad está asociado con una disminución en probabilidad de supervivencia. En este caso, la variable edad no es estadísticamente significativa.
+
+------------------------------------------------------------------------
+
+4.  De acuerdo al modelo estimado en la pregunta anterior, ¿cuál es el efecto marginal de la **edad** sobre la probabilidad esperada de sobrevivir?
+
+En este caso es el coeficiente de Age: -0.0009206. Manteniendo el sexo constante, cada año adicional de edad se asocia a una disminución en la probabilidad de sobrevivir.
+
+------------------------------------------------------------------------
+
+5.  En base al modelo usado en II.3., calcula las probabilidades esperadas de sobrevivir para un **hombre** y una **mujer** de 30 años. Expresa formalmente las ecuaciones correspondientes a estas predicciones.
+
+```         
+prob_hombre_30_manual <- 0.7804879 + ( -0.5469036*1) + ( -0.0009206* 30)
+print (prob_hombre_30_manual)
+prob_mujer_30_manual<- 0.7804879 + ( -0.5469036*0) + ( -0.0009206* 30)
+print (prob_mujer_30_manual)
+```
+
+La probabilidad de que una mujer de 30 años sobreviva es del 75,2%. Y la probabilidad de que un hombre sobreviva es de 20,5%.
+
+------------------------------------------------------------------------
+
+6.  Agrega una **interacción** entre `Sex` y `Age` al modelo estimado en II.3. Escribe la ecuación de regresión y presenta un `summary()` de los resultados. Interpreta el efecto de la edad estimado en términos estadísticos y sustantivos.
+
+$$
+P(\text{Sobrevivir}) = \beta_0 + \beta_1 \cdot \text{Sexo} + \beta_2 \cdot \text{Edad} + \beta_3 \cdot (\text{Sexo} \cdot \text{Edad})
+$$
+
+```         
+lpm_3 <- lm(Survived ~ Sex + Age + Sex*Age, data = titanic_train)
+print(summary(lpm_3))
+```
+
+El modelo explica alrededor del 29,7% (de acuerdo al R cuadrado ajustado) de la variación en la probabilidad de supervivencia.
+
+La variable estadísticamente significativa de género indica que, cuando la edad permanece constante o 0, la probabilidad de supervivencia de un hombre sería 34,9% menor que la de una mujer.
+
+La edad por si sola no es significativa. Y el efecto interacción, busca medir el efecto de la edad cuando el pasajero es hombre en comparación con una mujer. Este valor es negativo para los hombres. Demostrando que existe un impacto estadísticamente significativo de la edad en la supervivencia dependiendo del género del pasajero. Para las mujeres, el aumento de la edad incrementa las probabilidades de sobrevivir (0,35%) , mientras que para los hombres, disminuye.
+
+------------------------------------------------------------------------
+
+### II. Regresión Logística
+
+1.  Calcula las *odds* de que un **hombre** haya sobrevivido en el Titanic $(\text{odd}_h)$ y de que una **mujer** haya sobrevivido $(\text{odd}_m)$. Calcula el *odds ratio* entre ambas *odds* (hombres vs mujeres) e interpreta el resultado.
+
+Para calcular los odds de cada grupo usé las p_h y p_m de la parte anterior.
+
+Para calcularlos usé la siguiente formula: $$
+\text{Odds} = \frac{p}{1-p}
+$$
+
+odds para mujeres y para hombres:
+
+```         
+odds_m <- p_m / (1 - p_m)
+print(odds_m)
+
+odds_h <- p_h / (1 - p_h)
+print(odds_h)
+```
+
+Y el odds ratio entre ambos grupos: $$
+\text{OR} = \frac{\text{odds}_{\text{hombres}}}{\text{odds}_{\text{mujeres}}}
+$$
+
+```         
+odds_ratio <- odds_h / odds_m
+print(odds_ratio)
+```
+
+Los odds de una mujer es de 2.87 y de los hombres es de 0.23. El odds ratio es de 0.08 (medida de asociación). Esto indica que los hombres tienen una probabilidad menor de supervivencia. Este número significa que la probabilidad de supervivencia de un hombre equivale a un 8% aproximadamente de la de una mujer. Demostrando que el género es un factor importante de supervivencia.
+
+------------------------------------------------------------------------
+
+2.  Usa una **regresión logística** para estimar la log-odds de sobrevivir en función del sexo. Escribe la ecuación de regresión correspondiente y presenta un `summary()` de los resultados. Explica el significado estadístico de cada coeficiente y su conexión con los resultados de la pregunta anterior.
+
+$$
+\ln\left(\frac{p}{1-p}\right) = \beta_0 + \beta_1 \cdot \text{Sexo}
+$$
+
+```         
+
+logit_1 <- glm(Survived ~ Sex, data = titanic_train, family = "binomial")
+print(summary(logit_1))
+
+
+
+exp(coef(logit_1))
+```
+
+Los coeficientes que se obtienen están en escala logit, que son lineales, pero de interpretación poco intuitiva. El valor 1.0566 corresponde al log.odds de sobrevivir para una mujer. Al exponenciarlo (2.877) se obtienen los odds de superviviencia paea una mujer, que coinciden con el cálculo manual anterior.
+
+En el caso del coeficiente de ser hombre y la supervivencia, al exponenciarlo (0.081), obtenemos el obdds ratio, que coincide con el calculo manual anterior.
+
+3.  Estima una regresión logística para las *log-odds* de sobrevivir en función del sexo, **controlando por la edad** de los pasajeros. Escribe la ecuación de regresión correspondiente y presenta un `summary()` de los resultados. Explica cada coeficiente.
+
+$$
+\ln\left(\frac{p}{1-p}\right) = \beta_0 + \beta_1 \cdot \text{Sexo}+ \beta_2\cdot \text{Edad}
+$$
+
+```         
+logit_2 <- glm(Survived ~ Sex + Age, data = titanic_train, family = "binomial")
+print(summary(logit_2))
+exp(coef(logit_2))
+```
+
+Al añadir la edad al modelo, la variable género (en específico ser hombre) manteniendo la edad costante dismunuye la edad de sobrevivir en 2.466. Y cada año adicional de edad disminuye la probabilidad de sobrevivir en 0.005 unidades, manteniendo el sexo constante.
+
+Al interpretar los coeficientes exponenciados, la probabilidad de superviviencia de un hombre es del 0.085 de la probabilidad (u odds) de una mujer. En el caso de la edad, cada año adicional de edad, la probabilidad de supervivencia se multiplican por 0.995.
+
+|  |
+|----|
+| 4\. ¿Cuál es la fórmula para el **efecto marginal de la edad** sobre la probabilidad esperada de sobrevivir? |
+| $$
+\frac{\partial P(\text{Sobrevivir})}{\partial \text{Edad}} = p(1-p)\beta_{\text{Edad}}
+$$ |
+
+5.  Calcula las **probabilidades esperadas de sobrevivir** para un hombre y una mujer de **30 años** según el modelo estimado en II.3.
+
+Los coeficientes del modelo 2:
+
+-beta_0 \<- 1.277273 \# Intercepto
+
+-beta_1 \<- -2.465920 \# Sexmale
+
+-beta_2 \<- -0.005426 \# Age
+
+Cálculo para una mujer de 30 años:
+
+```         
+log_odds_mujer <- 1.277273 + ( -2.465920* 0) + (-0.005426  * 30)
+print(log_odds_mujer)
+```
+
+Cálculo para un hombre de 30 años:
+
+```         
+log_odds_hombre  <- 1.277273 + ( -2.465920*1) + (-0.005426  * 30)
+print(log_odds_hombre)
+```
+
+Ahora se aplica el exponente para transformar en probabilidad:
+
+```         
+prob_mujer <- exp(log_odds_mujer) / (1 + exp(log_odds_mujer))
+print(prob_mujer)
+
+prob_hombre <- exp(log_odds_hombre) / (1 + exp(log_odds_hombre))
+print(prob_hombre)
+```
+
+El resultado del ejercicio exponencial permite interpretar las probabilidades de manera más clara. La probabilidad predicha de sobrevivir para una mujer de 30 años es de 75,3%. Para un hombre es de 20,6%. En el caso de este modelo, el género es un factor determinante para la supervivencia.
+
+------------------------------------------------------------------------
+
+6.  De acuerdo al modelo estimado en II.3., ¿cuál es el efecto marginal de la edad sobre la probabilidad de sobrevivir para un hombre y una mujer de 30 años?
+
+<!-- -->
+
+1)  Coeficiente edad del modelo -0.005426 .
+
+2)  Cálculo anterior
+
+    -prob_mujer: 0.7529658 -prob_hombre: 0.2056372
+
+3)  Aplicar la fórmula:
+
+```         
+em_mujer_30 <- 0.7529658* (1- 0.7529658) * -0.005426 
+print(em_mujer_30)
+
+em_hombre_30 <-0.2056372* (1-0.2056372) *-0.005426 
+print(em_hombre_30)
+```
+
+De acuerdo al ejercicio previo, el efecto marginal de un año adicional de edad sobre la probabilidad de superviviencia, es una disminución de 0.001 en la probabilidad de sobrevivir para una mujer de 30 años. En el caso de los hombres es una disminución de 0.00088.
+
+\*Utilicé Gemini para revisar los comandos.
