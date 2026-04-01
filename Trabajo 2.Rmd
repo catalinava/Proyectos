@@ -1,0 +1,189 @@
+---
+title: "Poisson-Regression-Affairs-Analysis"
+author: "Catalina Vergara"
+date: "2025-11-10"
+output: html_document
+---
+
+```         
+---
+library(readr)
+library(dplyr)
+
+url <- "https://raw.githubusercontent.com/mebucca/cda_soc3070/master/homework/t_2/data_t_2.csv"
+path <- "data_t_2.csv"
+
+if (!file.exists(path)) download.file(url, path, mode = "wb")
+
+data_paper <- read_csv(path, show_col_types = FALSE) %>%
+  mutate(W = if_else(W == "TRUE", 1, 0))
+
+glimpse(data_paper)
+```
+
+1.  Regresión Logística Multinomial (MNLR)
+
+Predecir una variable que tiene varias categorías que no tienen orden. En este caso LTC tiene 3 opciones: "rules", "talent" y "luck. Como no tienen un orden, lo mejor es elegir una categoría como referencia. En este caso es "rules".
+
+El modelo nos dará dos resultados esperados: un modelo comparará "talent" con "rules", y el otro "luck" con "rules".
+
+Entonces, LTC (vd), W corresponde al estatus del ganador (1) o perdedor (0) y T el tratamiento con RA como grupo de referencia o control.
+
+```         
+data_paper <- data_paper %>%
+  mutate(LTC = factor(LTC, levels = c("rules", "talent", "luck")),T = factor(T, levels = c("RA", "RE1", "RE2"))
+  )
+```
+
+```         
+model_1 <- multinom(LTC ~ W + T, data = data_paper, trace = FALSE)
+
+summary(model_1)
+```
+
+**1.1**
+
+El summary muestra las dos ecuaciones separadas para el modelo. Los coeficientes son los log-odds que señalan cómo cada variable (W, TRE1, TRE2) afecta la probabilidad de elegir "talent" o "luck" por sobre "rules".
+
+La fila "talent" con su respectiva ecuación compara "talent" con "rules". El intercepto es 0.162 correspondiente al log-odd de elegir "talent" en vez de "rules" cuando todas las variables son 0 (con W=0 en el tratamiento RA).
+
+El W es 1.139. Ser ganador (W=1) aumenta el log-odd de elegir "talent" en 1.139 unidades, comparado con perdedor (W=0).
+
+En el tratamiento TRE1 es -1.253. Esto significa que estar en el tratamiento RE1 disminuye el log-odd de elegir "talent" en comparación con "rules" en 1.253 comparado con el tratamiento RA).
+
+En el tratamiento TRE2, el log-odd de elegir "talent" en comparación con "rules" disminuye en 2.555 unidades, comparado con el tratamiento RA.
+
+La fila "luck" compara "luck" vs "rules". El intercepto 1.759 es el log-odd de elegir "luck" en vez de "rules" cuando el sujeto es perdedor en RA. El W -0.379 significa que el ser ganador disminute el log-odd de elegir "luck" comparado con un perdedor.
+
+El TRE1 (-1.343) señala que el RE1 disminuye el log-odds de "luck" comparado con RA. El TRE2 disminuye el log-odd de "luck" en 1.886 unidades, comparado con RA.
+
+------------------------------------------------------------------------
+
+**1.2**
+
+Los log-odds son complejos de entender. Por eso, usamos odds-ratio.
+
+```         
+betas_m1 <- coef(model_1)
+
+beta_W_talent <- 
+
+betas_m1["talent", "W"]
+or_W_talent <- exp(beta_W_talent)
+
+print(paste("Coeficiente (Log-Odd):", round(beta_W_talent, 3)))
+print(paste("Odds-Ratio (exp(coef)):", round(or_W_talent, 3)))
+```
+
+El odds-ratio es 3.12. Esto significa que la probabilidad de que el sujeto ganador elija "talent" (en vez de "rules" son 3.12 más altas que las de un perdedor.
+
+------------------------------------------------------------------------
+
+**1.3**
+
+Comparar "talent" con "luck".
+
+```         
+beta_W_luck <- betas_m1["luck", "W"]
+
+#El odd-ratio de "talent" comparado con "luck"para W. 
+or_W_talent_vs_luck <- exp(beta_W_talent - beta_W_luck)
+
+print(paste("Odds-Ratio (Talent vs Luck) para Ganadores:", round(or_W_talent_vs_luck, 3)))
+```
+
+El odds-ratio ("talent" comparado con "luck" para el sujeto ganador es 4.564. Es decir, la probabilidad de que el ganador elija "talent" en lugar de "luck" son 4.564 veces las probabilidades de un perdedor.
+
+------------------------------------------------------------------------
+
+**1.4**
+
+Calculamos la probabilidad esperada de que un ganador del tratamiento RA elija "talent":
+
+```         
+newdata_1_4 <- data.frame(W = 1, T = "RA")
+
+prob_predichas <- predict(model_1, newdata = newdata_1_4, type = "probs")
+
+print(prob_predichas)
+```
+
+El resultado es una matriz con las probabilidades para "rules", "talent" y "luck.
+
+------------------------------------------------------------------------
+
+**1.5**
+
+Agregar un control por Age.
+
+```         
+model_2 <- multinom(LTC ~ W + T + age, data = data_paper, trace = FALSE)
+
+summary(model_2)
+```
+
+------------------------------------------------------------------------
+
+**2.**
+
+Ahora predecimos un número de infidelidades.
+
+```         
+library("Ecdat")
+data(Fair)
+affairsdata <- Fair %>% as_tibble()
+```
+
+Variable nbaffairs mide la cantidad de relaciones extra-matrimoniales que ha tenido una persona.
+
+La variable ym mide los años que una persona ha estado casada.
+
+El objetivo es modelar la tasa.
+
+```         
+model_poisson <- glm(
+  nbaffairs ~ sex * rate + offset(log(ym)),
+  data = affairsdata,
+  family = poisson(link = "log")
+)
+
+summary(model_poisson)
+```
+
+------------------------------------------------------------------------
+
+**2.1 Interpreta el efecto multiplicativo de la variable felicidad en el matrimonio sobre la tasa de infidelidad de los hombres**
+
+```         
+betas_p <- coef(model_poisson)
+
+log_rate_effect_men <- betas_p["rate"] + betas_p["sexmale:rate"]
+
+irr_effect_men <- exp(log_rate_effect_men)
+
+print(paste("Efecto multiplicativo (IRR) de 'rate' para hombres:", round(irr_effect_men, 3)))
+```
+
+El efecto multiplicativo (IRR) de "rate" para hombres es 0.672. Esto significa que, para los hombres cada punto adicional de felicidad en el matrimonio supone que la tasa esperada de infidelidad se multiplica en esa cantidad.
+
+------------------------------------------------------------------------
+
+**2.2 Estima la cantidad esperada de relaciones extra-matrimoniales para una mujer en un matrimonio infeliz (rate=2) de 20 años de duración**
+
+Hay que crear un perfil especifico.
+
+```         
+newdata_poisson <- data.frame(
+  sex = "female",
+  rate = 2,
+  ym = 20
+)
+
+pred_count <- predict(model_poisson, newdata = newdata_poisson, type = "response")
+
+print(paste("Cantidad esperada de relaciones:", round(pred_count, 2)))
+```
+
+La interpretación de los resultados es la siguiente. El resultado muestra que la cantidad esperada de relaciones extramatrimoniales para una mujer en un matrimonio infeliz de 20 de duración es de 2.45.
+
+**Utilicé Gemini para revisar los códigos**
